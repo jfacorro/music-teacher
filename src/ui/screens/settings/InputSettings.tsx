@@ -10,7 +10,7 @@ export function InputSettings() {
   const { t } = useTranslation('screens');
   const mode = useSettings((s) => s.inputMode);
   const instrument = useInstrument((s) => s.instrument);
-  const midiName = useMidi((s) => s.selectedName);
+  const midiName = useMidi((s) => s.deviceName);
   const midiConnected = useMidi((s) => s.connection === MidiConnection.Connected);
   const micOn = useMic((s) => s.status === MicStatus.On);
 

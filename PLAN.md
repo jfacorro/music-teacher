@@ -213,7 +213,7 @@ type Score = {
 
 ### 5.1 MIDI
 
-- Request access with `navigator.requestMIDIAccess()`; list inputs; remember the last selected device.
+- Request access with `navigator.requestMIDIAccess()`; list inputs; use the keyboard chosen in Settings (or the first one found), and another one while it's unplugged.
 - Handle hot-plug (`onstatechange`) — reconnect automatically when the Casio is plugged back in.
 - Parse Note On / Note Off (Note On with velocity 0 = Note Off), sustain pedal (CC64) for later use.
 - Timestamps from `event.timeStamp` (same clock as `performance.now()`).
@@ -1093,6 +1093,14 @@ Eight units of about three lessons each, in the same levels as the other courses
 - Juan (2026-10-25): from Home › Skills, know which lessons to play, finish or play better to raise a skill. Three mockups shown first (an opening row, a "Next" line per skill, a side panel); he picked the opening row.
 - A skill's name opens it under its bar (one at a time; ▸ turns to ▾). It lists the skill's lessons open now, those that add most first: a tag (Not played, To improve, 3 stars), the title and unit, the best stars and accuracy, what 3 stars in it would add to the skill (“up to +5%”), and Start or Redo. A line above says what reaches the next level: “To reach Good, get 3 stars in the first 2 lessons below” (those in bold), or, when the lessons open now aren't enough, how much they add and that later units are needed too; a mastered skill says to replay now and then. Lessons in units not open yet are summed up below (“1 more lesson for this skill in Unit 8”). Skills practiced by exercises of their own (sight-reading, ear training, singing by ear, sight-singing) say their last 10 exercises count, with a Practice button to their page.
 - Built as `content/skills.ts › skillPlan` (pure, tested: a lesson adds what it's short of 95% over the lessons and exercises counted; `SkillProgress` now also says how many exercises it counted) and `ui/screens/SkillPlanPanel.tsx`. The mastery itself is unchanged: lessons in later units still count as 0%, so most skills can't reach Good early on (offered to count only the lessons open so far; not decided).
+
+**Choosing the MIDI keyboard** — built (the check on your keyboards is still to do)
+- Juan (2026-12-08): with two or more MIDI devices plugged in, the app picked one by itself, sometimes the wrong one. Settings → MIDI keyboard → **Device** now starts with “Automatic (the first one found)”, then each device by name; the choice is remembered. With several devices and Automatic, a line suggests choosing the one you play.
+- A chosen keyboard that's unplugged is kept: another connected one is used meanwhile (“MPK mini isn't connected, so CASIO USB-MIDI is used until you plug it back in”), and the app switches back when it returns; with nothing else plugged in it waits for it, as before. Back to Automatic keeps the keyboard in use.
+- With several devices, the header's “Listen to” menu lists each keyboard instead of one MIDI entry, so switching doesn't need Settings; picking one listens to MIDI and remembers it.
+- Why it picked the wrong one: the first keyboard found was saved as if chosen, and found again by its id first. Some systems number ports in the order they're plugged in, so an id can come back naming the other keyboard. Now a choice is found by id and name, then by name alone, never by id alone. The old saved device (`midiInputId`/`midiInputName`) was never a real choice, so it's dropped: everyone starts on Automatic, and the new `midiChoice` setting holds only what's picked.
+- Built as `input/midi/pick.ts` (which keyboard to use; pure, tested) and `midiInput.ts › chooseMidiDevice` (tested with fake MIDI ports: choose, unplug, plug back, ids that move).
+- [ ] TODO (user): with the Casio and another MIDI device plugged in (in the desktop app and in Chrome), pick the Casio in Settings and check that its keys show in the Live test while the other's don't; restart the app and check it's still the Casio. Unplug the Casio: the other device is used and the card says so; plug it back: the app returns to the Casio. Switch keyboards from the header menu too.
 
 ### Future ideas (unscheduled)
 

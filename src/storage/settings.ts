@@ -3,6 +3,7 @@ import { Course, TheoryAnswer } from '../content/courses';
 import { SheetNotation } from '../content/lessons';
 import type { NamingSystem } from '../i18n/naming';
 import { DEFAULT_VOLUMES } from '../audio/volume';
+import type { MidiChoice } from '../input/midi/pick';
 import { InputMode } from '../input/types';
 import type { VocalRange } from '../engine/vocalRange';
 import { KeyHeight, KeysShown, Theme } from '../ui/appearance';
@@ -41,8 +42,11 @@ export interface Settings {
   exerciseMetronome: MetronomeChoice;
   /** The app's piano (autoplay, the other hand, computer and on-screen keys), 0–100 %. */
   pianoVolume: number;
-  midiInputId: string | null;
-  midiInputName: string | null;
+  /**
+   * The MIDI keyboard picked in Settings; null uses whichever is connected. (Replaces the old
+   * `midiInputId`/`midiInputName`, which remembered the first keyboard found, not a choice.)
+   */
+  midiChoice: MidiChoice | null;
   /** Which instrument the app listens to (PLAN.md §8 Settings). */
   inputMode: InputMode;
   micEnabled: boolean;
@@ -95,8 +99,7 @@ export const DEFAULT_SETTINGS: Settings = {
   metronomeVolume: DEFAULT_VOLUMES.metronome,
   exerciseMetronome: MetronomeChoice.Auto,
   pianoVolume: DEFAULT_VOLUMES.piano,
-  midiInputId: null,
-  midiInputName: null,
+  midiChoice: null,
   inputMode: InputMode.Auto,
   micEnabled: false,
   micDeviceId: null,

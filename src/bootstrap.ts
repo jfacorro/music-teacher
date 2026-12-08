@@ -56,9 +56,8 @@ export async function bootstrap(): Promise<void> {
   preloadAudio(); // so the first key press isn't delayed by loading the audio library
 
   configureMidi({
-    preferredId: settings.midiInputId,
-    preferredName: settings.midiInputName,
-    onDeviceSelected: ({ id, name }) => updateSettings({ midiInputId: id, midiInputName: name }),
+    choice: settings.midiChoice,
+    onChoice: (midiChoice) => updateSettings({ midiChoice }),
   });
   setMicGate(settings.micNoiseFloorDb + settings.micSensitivityDb);
   setMicDelay(settings.micLatencyMs);
