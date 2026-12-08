@@ -1,7 +1,13 @@
 import { IconChevronDown } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { useMic, MicStatus } from '../../input/mic/micInput';
-import { enableMidi, useMidi, MidiAccessState, MidiConnection } from '../../input/midi/midiInput';
+import {
+  chooseMidiDevice,
+  enableMidi,
+  useMidi,
+  MidiAccessState,
+  MidiConnection,
+} from '../../input/midi/midiInput';
 import { INPUT_MODES, useInstrument, InputMode, Instrument } from '../../input/routing';
 import { enableMic, setInputMode } from '../../preferences';
 import { sings, useSettings } from '../../storage/settings';
@@ -39,6 +45,9 @@ const MIDI_CONNECTION_DOTS: Record<MidiConnection, DotState> = {
   [MidiConnection.Disconnected]: DotState.Problem,
 };
 
+/** Menu values that pick one MIDI keyboard among several. */
+const MIDI_PREFIX = 'midi:';
+
 const MIC_DOTS: Record<MicStatus, DotState> = {
   [MicStatus.On]: DotState.Ok,
   [MicStatus.Starting]: DotState.Pending,
@@ -50,7 +59,8 @@ const MIC_DOTS: Record<MicStatus, DotState> = {
 
 /**
  * Always in the header: which instrument the app listens to, with its status, and a menu to
- * switch between MIDI, the microphone and automatic. Choosing one turns it on if needed.
+ * switch between MIDI, the microphone and automatic. Choosing one turns it on if needed. With
+ * several MIDI keyboards plugged in, the menu lists each, and picking one remembers it.
  */
 export function InputPicker() {
   const { t } = useTranslation();
@@ -58,7 +68,9 @@ export function InputPicker() {
   const instrument = useInstrument((s) => s.instrument);
   const access = useMidi((s) => s.access);
   const connection = useMidi((s) => s.connection);
-  const deviceName = useMidi((s) => s.selectedName);
+  const deviceName = useMidi((s) => s.deviceName);
+  const deviceId = useMidi((s) => s.deviceId);
+  const devices = useMidi((s) => s.devices);
   const micStatus = useMic((s) => s.status);
   const singing = useSettings(sings);
 
@@ -88,7 +100,22 @@ export function InputPicker() {
         ? mic.state
         : (active?.state ?? DotState.Off);
 
-  const choose = (next: InputMode) => {
+  // With several keyboards plugged in, each is its own choice in the menu.
+  const keyboards =
+    access === MidiAccessState.Granted ? devices.filter((device) => device.available) : [];
+  const perKeyboard = keyboards.length > 1;
+  const value = mode === InputMode.Midi && perKeyboard ? `${MIDI_PREFIX}${deviceId ?? ''}` : mode;
+
+  const choose = (next: string) => {
+    if (next.startsWith(MIDI_PREFIX)) {
+      setInputMode(InputMode.Midi);
+      void chooseMidiDevice(next.slice(MIDI_PREFIX.length));
+      return;
+    }
+    pickMode(next as InputMode);
+  };
+
+  const pickMode = (next: InputMode) => {
     setInputMode(next);
     if (
       next === InputMode.Midi &&
@@ -122,14 +149,24 @@ export function InputPicker() {
       <span className="input-picker__dot" aria-hidden="true" />
       <select
         aria-label={t('inputPicker.label')}
-        value={mode}
-        onChange={(e) => choose(e.target.value as InputMode)}
+        value={value}
+        onChange={(e) => choose(e.target.value)}
       >
-        {INPUT_MODES.map((value) => (
-          <option key={value} value={value}>
-            {labels[value]}
-          </option>
-        ))}
+        {INPUT_MODES.map((option) =>
+          option === InputMode.Midi && perKeyboard ? (
+            keyboards.map((device) => (
+              <option key={device.id} value={`${MIDI_PREFIX}${device.id}`}>
+                {device.id === deviceId && connection !== MidiConnection.Connected
+                  ? midi.text
+                  : device.name}
+              </option>
+            ))
+          ) : (
+            <option key={option} value={option}>
+              {labels[option]}
+            </option>
+          ),
+        )}
       </select>
       {/* Shown instead of the select's own arrow when only the dot shows (a narrow window). */}
       <IconChevronDown className="input-picker__chevron" size={14} aria-hidden="true" />

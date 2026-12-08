@@ -1,26 +1,30 @@
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  chooseMidiDevice,
   enableMidi,
   retryMidiConnection,
-  selectDevice,
   useMidi,
   MidiAccessState,
   MidiConnection,
 } from '../../../input/midi/midiInput';
+import { findChosen } from '../../../input/midi/pick';
 
 export function MidiSettings() {
   const { t } = useTranslation('screens');
   const access = useMidi((s) => s.access);
   const devices = useMidi((s) => s.devices);
-  const selectedId = useMidi((s) => s.selectedId);
-  const selectedName = useMidi((s) => s.selectedName);
+  const choice = useMidi((s) => s.choice);
+  const deviceName = useMidi((s) => s.deviceName);
+  const fallback = useMidi((s) => s.fallback);
   const connection = useMidi((s) => s.connection);
   const sustain = useMidi((s) => s.sustain);
   const deviceId = useId();
 
-  const device = selectedName ?? '';
-  const selectedListed = devices.some((d) => d.id === selectedId);
+  const device = deviceName ?? '';
+  // The chosen keyboard as listed now (its id may have changed since it was chosen).
+  const chosen = findChosen(devices, choice);
+  const several = devices.filter((d) => d.available).length > 1;
 
   return (
     <section className="card">
@@ -53,17 +57,18 @@ export function MidiSettings() {
 
       {access === MidiAccessState.Granted && (
         <>
-          {devices.length > 0 && (
+          {(devices.length > 0 || choice) && (
             <div className="field">
               <label htmlFor={deviceId}>{t('settings.midi.device')}</label>
               <select
                 id={deviceId}
-                value={selectedId ?? ''}
-                onChange={(e) => void selectDevice(e.target.value)}
+                value={choice ? (chosen?.id ?? choice.id) : ''}
+                onChange={(e) => void chooseMidiDevice(e.target.value || null)}
               >
-                {!selectedListed && selectedId && (
-                  <option value={selectedId} disabled>
-                    {t('settings.midi.disconnectedOption', { device })}
+                <option value="">{t('settings.midi.automatic')}</option>
+                {choice && !chosen && (
+                  <option value={choice.id} disabled>
+                    {t('settings.midi.disconnectedOption', { device: choice.name })}
                   </option>
                 )}
                 {devices.map((d) => (
@@ -74,9 +79,17 @@ export function MidiSettings() {
                   </option>
                 ))}
               </select>
+              {several && !choice && (
+                <span className="muted">{t('settings.midi.severalHint')}</span>
+              )}
             </div>
           )}
 
+          {fallback && choice && connection !== MidiConnection.Disconnected && (
+            <p className="notice" role="status">
+              {t('settings.midi.fallback', { chosen: choice.name, device })}
+            </p>
+          )}
           {connection === MidiConnection.Connected && (
             <p className="notice notice--ok" role="status">
               {t('settings.midi.connected', { device })}
