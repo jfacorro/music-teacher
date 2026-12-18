@@ -92,12 +92,79 @@ export function sendToSoundOutput(element: HTMLMediaElement): void {
   if (outputDeviceId) playThrough(element as SinkTarget, outputDeviceId);
 }
 
+/** The app's audio context, created on first use. */
+function nativeContext(): AudioContext {
+  if (!audioContext) {
+    audioContext = new AudioContext({ latencyHint: 'interactive' });
+    if (outputDeviceId) playThrough(audioContext as SinkTarget, outputDeviceId);
+  }
+  return audioContext;
+}
+
+/** Safari's audio session (iOS 16.4+): 'playback' keeps sounding with the ring switch on silent. */
+interface AudioSessionNavigator {
+  audioSession?: { type: string };
+}
+
+/** Whether the microphone is listening: then the audio session must allow recording. */
+let recording = false;
+
+/**
+ * Lets the phone's ring/silent switch mute the app's sound or not: iPhones mute web audio on
+ * silent unless the page asks for media playback, which can't record, so only while the
+ * microphone is off.
+ */
+export function setRecordingAudio(on: boolean): void {
+  recording = on;
+  const session = (navigator as AudioSessionNavigator).audioSession;
+  const type = on ? 'auto' : 'playback';
+  if (!session || session.type === type) return;
+  try {
+    session.type = type;
+  } catch {
+    // Not settable here: the browser's default.
+  }
+}
+
+const GESTURES = ['pointerup', 'touchend', 'click', 'keydown'] as const;
+let waitingForGesture = false;
+
+/**
+ * Starts (or wakes) the audio right now, from inside a key, click or touch handler. Phones only
+ * allow it during the gesture itself, and a touch counts only once the finger lifts, so a
+ * context that's still not running tries again on the next gesture.
+ */
+export function unlockAudio(): void {
+  if (typeof AudioContext === 'undefined') return;
+  const context = nativeContext();
+  setRecordingAudio(recording);
+  if (context.state === 'running') return;
+  context.resume().catch(() => {});
+  // iOS wakes up for good once something has played during a gesture: a moment of silence.
+  const silence = context.createBufferSource();
+  silence.buffer = context.createBuffer(1, 1, context.sampleRate);
+  silence.connect(context.destination);
+  silence.start();
+  if (waitingForGesture) return;
+  waitingForGesture = true;
+  const retry = () => {
+    if (context.state !== 'running') {
+      unlockAudio();
+      return;
+    }
+    waitingForGesture = false;
+    for (const type of GESTURES) document.removeEventListener(type, retry, true);
+  };
+  for (const type of GESTURES) document.addEventListener(type, retry, true);
+}
+
 /** Loads Tone.js ahead of time (no sound, no permission needed). */
 export function preloadAudio(): void {
   void import('tone');
 }
 
 export function startAudio(): Promise<AudioEngine> {
+  unlockAudio();
   engine ??= createEngine().then((created) => (ready = created));
   return engine;
 }
@@ -108,12 +175,12 @@ export function audioIfReady(): AudioEngine | null {
 }
 
 async function createEngine(): Promise<AudioEngine> {
-  const Tone = await import('tone');
   // Hand Tone a native context: its own wrapper hides getOutputTimestamp/outputLatency,
-  // which we need to line clicks up with the screen.
-  const context = new AudioContext({ latencyHint: 'interactive' });
-  audioContext = context;
-  if (outputDeviceId) playThrough(context as SinkTarget, outputDeviceId);
+  // which we need to line clicks up with the screen. Created before loading Tone, so it's
+  // still inside the gesture that asked for sound (phones allow audio only then).
+  unlockAudio();
+  const context = nativeContext();
+  const Tone = await import('tone');
   Tone.setContext(context);
   await Tone.start();
 

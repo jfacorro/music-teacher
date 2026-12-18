@@ -1,6 +1,7 @@
 import {
   preloadAudio,
   setSoundOutputDevice,
+  setRecordingAudio,
   setSoundTimingCorrection,
   setVolumes,
 } from './audio/audio';
@@ -11,11 +12,13 @@ import { detectLanguage } from './i18n/languages';
 import { setDevInputEnabled } from './input/dev/devInput';
 import { startLiveTracking } from './input/liveStore';
 import {
+  MicStatus,
   micPermission,
   setMicDelay,
   setMicEchoCancellation,
   setMicGate,
   startMic,
+  useMic,
 } from './input/mic/micInput';
 import { configureMidi, enableMidi, midiPermission } from './input/midi/midiInput';
 import { startRouting } from './input/routing';
@@ -53,6 +56,10 @@ export async function bootstrap(): Promise<void> {
   chooseSoundOutput(settings.soundOutputId);
   watchSoundOutput();
   setVolumes({ metronome: settings.metronomeVolume, piano: settings.pianoVolume });
+  // Phones: sound even on silent, except while the microphone listens (see setRecordingAudio).
+  useMic.subscribe(({ status }) =>
+    setRecordingAudio(status === MicStatus.Starting || status === MicStatus.On),
+  );
   preloadAudio(); // so the first key press isn't delayed by loading the audio library
 
   configureMidi({

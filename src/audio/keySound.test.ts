@@ -3,11 +3,11 @@ import { emitNote, setActiveSources } from '../input/bus';
 import { useInstrument, Instrument } from '../input/routing';
 import { noteOff, noteOn } from '../engine/testUtils';
 import { useSettings } from '../storage/settings';
-import { startKeySound } from './keySound';
+import { setKeySoundOverMic, startKeySound } from './keySound';
 import { InputSource } from '../input/types';
 
 const audio = vi.hoisted(() => ({ noteOn: vi.fn(), noteOff: vi.fn(), click: vi.fn() }));
-vi.mock('./audio', () => ({ startAudio: () => Promise.resolve(audio) }));
+vi.mock('./audio', () => ({ startAudio: () => Promise.resolve(audio), unlockAudio: vi.fn() }));
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -51,5 +51,16 @@ describe('startKeySound', () => {
     await flush();
     expect(audio.noteOn).not.toHaveBeenCalled();
     expect(audio.noteOff).not.toHaveBeenCalled();
+  });
+
+  it('sounds in Free play even while listening through the microphone', async () => {
+    useInstrument.setState({ instrument: Instrument.Mic });
+    setKeySoundOverMic(true);
+    emitNote(noteOn(62, 0, InputSource.Screen));
+    emitNote(noteOff(62, 10, InputSource.Screen));
+    setKeySoundOverMic(false);
+    await flush();
+    expect(audio.noteOn.mock.calls).toEqual([[62, 100]]);
+    expect(audio.noteOff.mock.calls).toEqual([[62]]);
   });
 });
