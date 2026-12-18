@@ -1,4 +1,5 @@
-import { useCallback, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
+import { setKeySoundOverMic } from '../../audio/keySound';
 import { useTranslation } from 'react-i18next';
 import { useNoteNames } from '../../i18n/useNoteNames';
 import { screenKeyDown, screenKeyUp } from '../../input/dev/screenInput';
@@ -102,6 +103,11 @@ function FreePlay() {
   const { t } = useTranslation('screens');
   const names = useNoteNames();
   const pressed = usePressedKeys();
+  // The keys always sound here, even while the microphone listens (e.g. on a phone).
+  useEffect(() => {
+    setKeySoundOverMic(true);
+    return () => setKeySoundOverMic(false);
+  }, []);
   // Only the Cs are labelled on the full piano, with octave numbers to find your way.
   const label = useCallback(
     (midi: number) => names.name(pitchFromMidi(midi), { octave: true }),
